@@ -22,7 +22,7 @@ const T = {
   },
 };
 const LAST_KEY = 'homelab-diagram:last';
-const LOCAL_CHANGE_MS = 4000; // an edit this recent on this screen: ask before loading a change from elsewhere
+const LOCAL_CHANGE_MS = 4000; // the person used the editor this recently: ask before loading a change from elsewhere
 
 class HomelabDiagramPanel extends HTMLElement {
   constructor() {
@@ -33,7 +33,7 @@ class HomelabDiagramPanel extends HTMLElement {
     this._current = null;
     this._version = null;
     this._lastSent = null;
-    this._lastLocalChange = 0;
+    this._lastInput = 0; // last click or key in the editor on this screen
     this._admin = false;
   }
 
@@ -101,17 +101,15 @@ class HomelabDiagramPanel extends HTMLElement {
       this._pending = null;
       if (name !== this._current || project === this._lastSent) continue;
       this._setStatus('saving');
-      const before = this._lastLocalChange;
-      this._lastLocalChange = Date.now(); // an edit here until the server says it changed nothing
       try {
         const r = await this._ws({ type: 'homelab_diagram/save', name, content: project, version: this._version, client_id: this._clientId });
         if (name !== this._current) continue;
         this._version = r.version;
         this._lastSent = project;
-        if (r.changed === false) this._lastLocalChange = before; // the editor saved what it loaded: no edit
         this._setStatus('saved');
       } catch (e) {
-        if (e && e.code === 'conflict') this._banner('conflict');
+        // Changed elsewhere meanwhile. Nothing clicked or typed here just now (the editor placed cards on load): load it.
+        if (e && e.code === 'conflict') { if (this._editing()) this._banner('conflict'); else this._reload(); }
         else this._setStatus('error', e && e.message);
       }
     }
@@ -156,7 +154,7 @@ class HomelabDiagramPanel extends HTMLElement {
     this._version = null;
     this._lastSent = null;
     this._pending = null;
-    this._lastLocalChange = 0;
+    this._lastInput = 0;
     try { localStorage.setItem(LAST_KEY, name); } catch (e) { /* only for this visit */ }
     this._fillSelect();
     this._hideBanner();
@@ -168,11 +166,15 @@ class HomelabDiagramPanel extends HTMLElement {
 
   _reload() { if (this._current) this._open(this._current); }
 
+  _editing() { return Date.now() - this._lastInput < LOCAL_CHANGE_MS; }
+
   async _onEvent(ev) {
     if (!ev || ev.client_id === this._clientId) return;
     if (ev.action === 'save') {
       if (ev.name !== this._current || ev.version === this._version) return;
-      if (Date.now() - this._lastLocalChange < LOCAL_CHANGE_MS) this._banner('changed');
+      if (this._saving) await this._saving; // our own save may bring us to the same version
+      if (ev.name !== this._current || ev.version === this._version) return;
+      if (this._editing()) this._banner('changed');
       else this._reload();
       return;
     }
@@ -290,6 +292,16 @@ class HomelabDiagramPanel extends HTMLElement {
     this._bannerEl = $('.banner');
     this._emptyEl = $('.empty');
     this._frame = $('iframe');
+    // Only clicks and keys in the editor count as editing; a save the editor makes by itself (placing cards on load)
+    // never holds back a change from another screen.
+    this._frame.addEventListener('load', () => {
+      try {
+        const w = this._frame.contentWindow;
+        const mark = () => { this._lastInput = Date.now(); };
+        w.addEventListener('pointerdown', mark, true);
+        w.addEventListener('keydown', mark, true);
+      } catch (e) { /* not the same origin: count nothing */ }
+    });
     this._file = $('input[type=file]');
     this._select.addEventListener('change', () => this._open(this._select.value));
     this._file.addEventListener('change', () => this._imported());
