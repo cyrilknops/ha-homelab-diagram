@@ -1,0 +1,11 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Homelab Diagram",
+        "description": "Adds the page Homelab to the sidebar, with the Homelab Diagram editor. Diagrams are saved in /config/homelab_diagram/ as .homelab.json files. Admins can change them; other users can view them."
+      }
+    },
+    "abort": { "single_instance_allowed": "Homelab Diagram is already set up." }
+  }
+}

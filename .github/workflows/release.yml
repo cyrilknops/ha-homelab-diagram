@@ -1,0 +1,58 @@
+# Builds the Homelab Diagram editor from the fork cyrilknops/homelab-diagram (static Blazor WebAssembly site with
+# base href /homelab_diagram/editor/), puts it into the integration and makes homelab_diagram.zip for HACS.
+# A tag v* makes a release with the zip; a pull request or a manual run only keeps the zip as an artifact.
+# The file EDITOR_REF names the branch or tag of the fork to build (main once the host hook is merged there).
+name: Release
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      editor_ref:
+        description: Branch or tag of cyrilknops/homelab-diagram
+        default: main
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      EDITOR_VERSION: "0.6.0"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Which editor (the input, else the file EDITOR_REF)
+        run: echo "EDITOR_REF=${{ inputs.editor_ref }}" >> "$GITHUB_ENV" && [ -n "${{ inputs.editor_ref }}" ] || echo "EDITOR_REF=$(cat EDITOR_REF)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          repository: cyrilknops/homelab-diagram
+          ref: ${{ env.EDITOR_REF }}
+          path: editor-src
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - name: Build the editor
+        working-directory: editor-src
+        run: VERSION="${EDITOR_VERSION}+ha.$(git rev-parse --short HEAD)" CHANNEL=release scripts/build-pages.sh /homelab_diagram/editor/
+      - name: Put the editor into the integration
+        run: |
+          ED=custom_components/homelab_diagram/editor
+          rm -rf "$ED"
+          cp -r editor-src/dist/pages "$ED"
+          find "$ED" \( -name '*.br' -o -name '*.gz' \) -delete
+          rm -f "$ED/.nojekyll" "$ED/404.html"
+          cp editor-src/LICENSE "$ED/LICENSE"
+          echo "cyrilknops/homelab-diagram ${EDITOR_REF} $(git -C editor-src rev-parse --short HEAD)" > "$ED/EDITOR_VERSION"
+          grep -q '<base href="/homelab_diagram/editor/" />' "$ED/index.html"
+          du -sh "$ED"
+      - name: Zip
+        run: cd custom_components/homelab_diagram && zip -qr ../../homelab_diagram.zip . -x '__pycache__/*'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: homelab_diagram
+          path: homelab_diagram.zip
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: homelab_diagram.zip
