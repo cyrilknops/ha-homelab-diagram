@@ -49,7 +49,12 @@ async def test_websocket_flow(hass: HomeAssistant, hass_ws_client, hass_admin_us
     res = await ws.receive_json()
     assert not res["success"] and res["error"]["code"] == "conflict"
 
-    await ws.send_json({"id": 6, "type": f"{DOMAIN}/list"})
+    # saving what is already there (an editor that just loaded it) writes nothing and tells no one
+    await ws.send_json({"id": 6, "type": f"{DOMAIN}/save", "name": "thuis", "content": changed, "version": loaded["version"], "client_id": "b"})
+    res = await ws.receive_json()
+    assert res["success"] and res["result"] == {"version": saved["result"]["version"], "changed": False}
+
+    await ws.send_json({"id": 8, "type": f"{DOMAIN}/list"})
     res = (await ws.receive_json())["result"]
     assert res["admin"] is True and [d["name"] for d in res["diagrams"]] == ["thuis"]
     import os

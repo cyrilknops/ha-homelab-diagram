@@ -24,13 +24,15 @@ def test_save_refuses_an_old_version(tmp_path):
     s = DiagramStore(tmp_path)
     v1 = s.create("thuis", PROJECT)
     changed = json.dumps({**json.loads(PROJECT), "links": [{"id": "x"}]})
-    v2 = s.save("thuis", changed, v1)
-    assert v2 != v1
+    v2, written = s.save("thuis", changed, v1)
+    assert v2 != v1 and written
     with pytest.raises(DiagramError) as e:
         s.save("thuis", PROJECT, v1)  # made from v1, but the file is v2 now
     assert e.value.code == "conflict"
-    assert s.save("thuis", changed, v2) == v2  # same content: no new version
-    assert s.save("thuis", PROJECT) != v2  # without a version: last write wins
+    assert s.save("thuis", changed, v2) == (v2, False)  # same content: no new version, nothing written
+    assert s.save("thuis", changed, v1) == (v2, False)  # same content from an old version: no conflict
+    v3, written = s.save("thuis", PROJECT)
+    assert v3 != v2 and written  # without a version: last write wins
 
 
 def test_bad_names_and_content(tmp_path):

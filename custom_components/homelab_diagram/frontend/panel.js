@@ -7,7 +7,7 @@ const T = {
   en: {
     title: 'Homelab', diagram: 'Diagram', new: 'New', import: 'Import', rename: 'Rename', del: 'Delete', download: 'Download',
     saved: 'Saved in Home Assistant', saving: 'Saving…', loaded: 'Loaded', viewonly: 'View only: changes are not saved',
-    conflict: 'Changed on another screen.', changed: 'Changed on another screen.', reload: 'Load it', error: 'Not saved',
+    conflict: 'Changed on another screen. Your last change is not saved.', changed: 'Changed on another screen.', reload: 'Load it', error: 'Not saved',
     none: 'No diagrams yet.', newTitle: 'Title of the new diagram', newName: 'New name (a-z, 0-9, - and _)',
     confirmDel: 'Delete "{0}"? It goes to /config/homelab_diagram/.trash.', noEditor: 'The editor files are missing.',
     imported: 'Imported', badFile: 'Not a Homelab Diagram project',
@@ -15,7 +15,7 @@ const T = {
   nl: {
     title: 'Homelab', diagram: 'Diagram', new: 'Nieuw', import: 'Importeren', rename: 'Hernoemen', del: 'Verwijderen', download: 'Downloaden',
     saved: 'Opgeslagen in Home Assistant', saving: 'Opslaan…', loaded: 'Geladen', viewonly: 'Alleen bekijken: wijzigingen worden niet opgeslagen',
-    conflict: 'Gewijzigd op een ander scherm.', changed: 'Gewijzigd op een ander scherm.', reload: 'Laden', error: 'Niet opgeslagen',
+    conflict: 'Gewijzigd op een ander scherm. Je laatste wijziging is niet opgeslagen.', changed: 'Gewijzigd op een ander scherm.', reload: 'Laden', error: 'Niet opgeslagen',
     none: 'Nog geen diagrammen.', newTitle: 'Titel van het nieuwe diagram', newName: 'Nieuwe naam (a-z, 0-9, - en _)',
     confirmDel: '"{0}" verwijderen? Het gaat naar /config/homelab_diagram/.trash.', noEditor: 'De editorbestanden ontbreken.',
     imported: 'Geïmporteerd', badFile: 'Geen Homelab Diagram-project',
@@ -85,20 +85,36 @@ class HomelabDiagramPanel extends HTMLElement {
         let project;
         try { project = JSON.parse(value).Project; } catch (e) { return; }
         if (!project || project === self._lastSent) return;
-        self._lastLocalChange = Date.now();
         if (!self._admin) { self._setStatus('viewonly'); return; }
-        self._setStatus('saving');
-        try {
-          const r = await self._ws({ type: 'homelab_diagram/save', name: self._current, content: project, version: self._version, client_id: self._clientId });
-          self._version = r.version;
-          self._lastSent = project;
-          self._setStatus('saved');
-        } catch (e) {
-          if (e && e.code === 'conflict') self._banner('conflict');
-          else self._setStatus('error', e && e.message);
-        }
+        // One save at a time: a save sent before the last one returned would carry an old version (a conflict).
+        // While one runs, keep only the newest text; it goes when that one is done.
+        self._pending = { name: self._current, project };
+        if (!self._saving) self._saving = self._flush().finally(() => { self._saving = null; });
+        await self._saving;
       },
     };
+  }
+
+  async _flush() {
+    while (this._pending) {
+      const { name, project } = this._pending;
+      this._pending = null;
+      if (name !== this._current || project === this._lastSent) continue;
+      this._setStatus('saving');
+      const before = this._lastLocalChange;
+      this._lastLocalChange = Date.now(); // an edit here until the server says it changed nothing
+      try {
+        const r = await this._ws({ type: 'homelab_diagram/save', name, content: project, version: this._version, client_id: this._clientId });
+        if (name !== this._current) continue;
+        this._version = r.version;
+        this._lastSent = project;
+        if (r.changed === false) this._lastLocalChange = before; // the editor saved what it loaded: no edit
+        this._setStatus('saved');
+      } catch (e) {
+        if (e && e.code === 'conflict') this._banner('conflict');
+        else this._setStatus('error', e && e.message);
+      }
+    }
   }
 
   // --- start, list, switch --------------------------------------------------------------------------------------
@@ -139,6 +155,8 @@ class HomelabDiagramPanel extends HTMLElement {
     this._current = name;
     this._version = null;
     this._lastSent = null;
+    this._pending = null;
+    this._lastLocalChange = 0;
     try { localStorage.setItem(LAST_KEY, name); } catch (e) { /* only for this visit */ }
     this._fillSelect();
     this._hideBanner();

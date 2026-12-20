@@ -121,18 +121,23 @@ class DiagramStore:
         tmp.write_text(text, encoding="utf-8")
         os.replace(tmp, p)
 
-    def save(self, name: str, text: str, base_version: str | None = None) -> str:
-        """Write the diagram. base_version: the version this text was made from; refused when the file changed since."""
+    def save(self, name: str, text: str, base_version: str | None = None) -> tuple[str, bool]:
+        """Write the diagram; returns (version, changed).
+
+        base_version: the version this text was made from; refused when the file changed since. Text equal to the
+        file is never a conflict and writes nothing (an editor saves what it just loaded).
+        """
         p = self._path(name)
         if not p.exists():
             raise DiagramError("not_found", f"No diagram {name}")
         new = format_project(parse_project(text))
         current = p.read_text(encoding="utf-8")
+        if new == current:
+            return version_of(current), False
         if base_version is not None and base_version != version_of(current):
             raise DiagramError("conflict", "The diagram was changed elsewhere; load it again")
-        if new != current:
-            self._write(p, new)
-        return version_of(new)
+        self._write(p, new)
+        return version_of(new), True
 
     def create(self, name: str, text: str | None = None, title: str | None = None) -> str:
         p = self._path(name)

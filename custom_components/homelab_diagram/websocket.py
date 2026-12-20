@@ -67,10 +67,12 @@ async def ws_load(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_save(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
-    version = await _run(hass, connection, msg, _store(hass).save, msg["name"], msg["content"], msg.get("version"))
-    if version is not None:
-        connection.send_result(msg["id"], {"version": version})
-        _changed(hass, action="save", name=msg["name"], version=version, client_id=msg.get("client_id"))
+    res = await _run(hass, connection, msg, _store(hass).save, msg["name"], msg["content"], msg.get("version"))
+    if res is not None:
+        version, changed = res
+        connection.send_result(msg["id"], {"version": version, "changed": changed})
+        if changed:  # an unchanged save tells no one: other screens have nothing to load
+            _changed(hass, action="save", name=msg["name"], version=version, client_id=msg.get("client_id"))
 
 
 @websocket_api.websocket_command(
