@@ -1,7 +1,7 @@
 # Builds the Homelab Diagram editor from the fork cyrilknops/homelab-diagram (static Blazor WebAssembly site with
 # base href /homelab_diagram/editor/), puts it into the integration and makes homelab_diagram.zip for HACS.
 # A tag v* makes a release with the zip; a pull request or a manual run only keeps the zip as an artifact.
-# The file EDITOR_REF names the branch or tag of the fork to build (main once the host hook is merged there).
+# The file EDITOR_REF names the branch or tag of the fork to build.
 name: Release
 on:
   push:
