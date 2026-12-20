@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+# built by the Release workflow from cyrilknops/homelab-diagram
+custom_components/homelab_diagram/editor/
