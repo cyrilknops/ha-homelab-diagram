@@ -1,0 +1,11 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Homelab Diagram",
+        "description": "Voegt de pagina Homelab toe aan de zijbalk, met de Homelab Diagram-editor. Diagrammen worden in /config/homelab_diagram/ bewaard als .homelab.json-bestanden. Beheerders kunnen ze wijzigen; andere gebruikers kunnen ze bekijken."
+      }
+    },
+    "abort": { "single_instance_allowed": "Homelab Diagram is al ingesteld." }
+  }
+}
