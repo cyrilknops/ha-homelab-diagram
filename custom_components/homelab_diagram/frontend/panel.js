@@ -227,21 +227,22 @@ class HomelabDiagramPanel extends HTMLElement {
   _render() {
     this.shadowRoot.innerHTML = `
       <style>
-        :host { display: flex; flex-direction: column; height: 100%; background: var(--primary-background-color); }
+        :host { display: flex; flex-direction: column; height: 100vh; height: 100dvh; background: var(--primary-background-color); }
         header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 56px; padding: 4px 12px;
           background: var(--app-header-background-color, var(--primary-color)); color: var(--app-header-text-color, #fff); box-sizing: border-box; }
         h1 { font-size: 20px; font-weight: 400; margin: 0 8px 0 0; }
-        select, button { font: inherit; font-size: 14px; min-height: 36px; border-radius: 8px; border: 1px solid rgba(255,255,255,.35);
-          background: rgba(255,255,255,.12); color: inherit; padding: 0 10px; cursor: pointer; }
-        select option { color: #000; }
-        button:hover, select:hover { background: rgba(255,255,255,.22); }
-        button:focus-visible, select:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+        select, button { font: inherit; font-size: 14px; min-height: 36px; border-radius: 8px; border: 1px solid var(--divider-color, rgba(127,127,127,.4));
+          background: transparent; color: inherit; padding: 0 10px; cursor: pointer; }
+        select { max-width: 40vw; }
+        select option { color: var(--primary-text-color); background: var(--card-background-color); }
+        button:hover, select:hover { background: var(--secondary-background-color, rgba(127,127,127,.15)); }
+        button:focus-visible, select:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
         button[hidden] { display: none; }
         .status { margin-left: auto; font-size: 13px; opacity: .9; }
         .banner { display: none; align-items: center; gap: 12px; padding: 8px 12px; background: var(--warning-color, #ff9800); color: #000; font-size: 14px; }
         .banner.on { display: flex; }
         .banner button { border-color: rgba(0,0,0,.4); background: rgba(255,255,255,.5); }
-        iframe { flex: 1; width: 100%; border: 0; display: block; background: #0b0f15; }
+        iframe { flex: 1 1 auto; min-height: 0; width: 100%; border: 0; display: block; background: #0b0f15; }
         .empty { flex: 1; display: none; align-items: center; justify-content: center; color: var(--secondary-text-color); }
         .empty.on { display: flex; }
         @media (max-width: 600px) { .status { width: 100%; margin-left: 0; } h1 { display: none; } }
